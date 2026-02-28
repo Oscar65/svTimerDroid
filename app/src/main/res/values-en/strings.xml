@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">svTimerDroid</string>
+    <string name="select_mode">Select mode:</string>
+    <string name="silent_total">Total Silence (+Alarms)</string>
+    <string name="vibrate_total">Total Vibrate (+Alarms)</string>
+    <string name="time_label">Time (minutes)</string>
+    <string name="activate">Activate</string>
+    <string name="cancel_normalize">Cancel and Normalize</string>
+</resources>
