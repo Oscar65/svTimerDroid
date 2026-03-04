@@ -1,3 +1,6 @@
+import java.util.Date
+import java.text.SimpleDateFormat
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,6 +18,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        
+        // Inyectamos la fecha de compilación
+        val buildTime = SimpleDateFormat("dd/MM/yyyy HH:mm:ss").format(Date())
+        buildConfigField("String", "BUILD_DATE", "\"$buildTime\"")
     }
 
     buildTypes {
@@ -32,6 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true // Habilitamos el archivo BuildConfig
     }
 }
 

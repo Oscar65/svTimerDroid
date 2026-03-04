@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Altavoz (Copiado de tu icono original) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,44 L20,64 L30,64 L43,77 L43,31 L30,44 L20,44 Z" />
+
+    <!-- Línea de prohibido -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:pathData="M15,35 L48,73"
+        android:strokeLineCap="round"/>
+
+    <!-- Reloj -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:pathData="M72,54 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
+
+    <!-- Agujas -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:pathData="M72,54 L72,42 M72,54 L82,54"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>

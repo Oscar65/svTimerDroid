@@ -3,7 +3,11 @@
 
 Android app to set timer for Silent and Vibrate modes.
 
-You can select mode to activate and time in minutes.
+You can select mode (Silent or Vibrate) to activate and contdown time in minutes.
+
+On silent mode, alarms will be on silent too.
+
+On Vibrate mode, alarms will be on lowest volume and vibration.
 
 Main screen
 

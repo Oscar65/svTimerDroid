@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.os.PowerManager
 import android.util.Log
 
@@ -13,32 +12,28 @@ class ModeReceiver : BroadcastReceiver() {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "svTimerDroid:ModeReceiverLock")
         
-        // Adquirimos el lock por 5 segundos máximo para asegurar la ejecución
+        // Adquirimos el lock para asegurar que el sistema no se duerma mientras restauramos
         wakeLock.acquire(5000)
 
         try {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-            Log.d("ModeReceiver", "Restableciendo modo normal desde Doze mode")
+            Log.d("ModeReceiver", "Restaurando estado completo al finalizar el tiempo")
 
-            // Restablecer modo normal
-            audioManager.ringerMode = AudioManager.RINGER_MODE_NORMAL
-
-            // Restablecer filtro de notificaciones
+            // Restablecer filtro de notificaciones (No molestar)
             if (notificationManager.isNotificationPolicyAccessGranted) {
                 notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             }
 
-            // Restablecer volumen original
-            restoreOriginalVolume(context)
+            // Restaurar volumen y modo de sonido originales
+            restoreFullState(context)
 
-            // Limpiar preferencias de tiempo finalizado para que la UI sepa que terminó
+            // Limpiar el contador en la interfaz
             val prefs = context.getSharedPreferences("QuietModePrefs", Context.MODE_PRIVATE)
             prefs.edit().remove("end_time_millis").remove("active_mode_res_id").apply()
 
         } catch (e: Exception) {
-            Log.e("ModeReceiver", "Error restableciendo volumen: ${e.message}")
+            Log.e("ModeReceiver", "Error al restaurar estado: ${e.message}")
         } finally {
             if (wakeLock.isHeld) {
                 wakeLock.release()

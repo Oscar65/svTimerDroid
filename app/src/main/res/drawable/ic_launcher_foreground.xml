@@ -4,29 +4,29 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Altavoz (Silencio) -->
+    <!-- Altavoz (Silencio) - Ajustado para estar más cerca del reloj -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M20,44 L20,64 L30,64 L43,77 L43,31 L30,44 L20,44 Z" />
+        android:fillColor="@color/white"
+        android:pathData="M26,44 L26,64 L36,64 L49,77 L49,31 L36,44 L26,44 Z" />
 
-    <!-- Línea de prohibido (Tachando el altavoz) -->
+    <!-- Línea de prohibido - Ajustada con el altavoz -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="@android:color/holo_red_dark"
         android:strokeWidth="4"
-        android:pathData="M15,35 L48,73"
+        android:pathData="M21,35 L54,73"
         android:strokeLineCap="round"/>
 
-    <!-- Reloj (Cuerpo entero) -->
+    <!-- Reloj (Cuerpo entero) - Movido a la izquierda (centro 70) para no tocar el borde -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="@color/white"
         android:strokeWidth="3.5"
-        android:pathData="M72,54 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
+        android:pathData="M70,54 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
 
     <!-- Agujas del reloj -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="@color/white"
         android:strokeWidth="3.5"
-        android:pathData="M72,54 L72,42 M72,54 L82,54"
+        android:pathData="M70,54 L70,42 M70,54 L80,54"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"/>
 </vector>
