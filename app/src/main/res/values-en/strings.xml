@@ -1,10 +1,9 @@
 <resources>
     <string name="app_name">svTimerDroid</string>
     <string name="select_mode">Select mode:</string>
-    <string name="silent_total">Do Not Disturb</string>
-    <string name="vibrate_total">Vibrate</string>
+    <string name="silent_mode">Mute</string>
+    <string name="vibrate_mode">Vibrate</string>
     <string name="time_label">Time (minutes)</string>
-    <string name="activate">Activate</string>
     <string name="cancel_normalize">Cancel and Normalize</string>
     <string name="permission_dialog_title">Permission required</string>
     <string name="permission_dialog_message">To silence the phone, please turn on the switch for \"svTimerDroid\" in the following list.</string>
@@ -12,10 +11,12 @@
     <string name="permission_button_deny">Deny</string>
     <string name="alarm_warning_title">Alarm Warning</string>
     <string name="alarm_warning_message">You have an alarm scheduled for %1$s (in %2$d minutes).</string>
-    <string name="alarm_silent_info">Normally the volume would be set to 0, but you can adjust it below.</string>
-    <string name="alarm_vibrate_info">Normally the volume would be set to minimum, but you can adjust it below.</string>
-    <string name="continue_button">Adjust volume</string>
+    <string name="alarm_warning_wont_sound">Alarms will not sound in this mode.</string>
+    <string name="alarm_silent_vibrate_info">You can adjust the alarm volume below. Once finished, the alarm volume will be restored.</string>
+    <string name="adjust_volume_button">Adjust volume and activate</string>
+    <string name="continue_button">OK</string>
     <string name="activate_without_change">Activate without change</string>
+    <string name="activate">Activate</string>
     <string name="cancel_button">Cancel</string>
     <string name="about_menu">About</string>
     <string name="about_title">About svTimerDroid</string>
@@ -52,6 +53,9 @@
     <string name="close_button">Close</string>
     <string name="notification_permission_title">Notification Permission</string>
     <string name="notification_permission_message">To show the remaining time in the status bar, the app needs permission to send notifications.</string>
-    <string name="current_mode_warning_title">Current mode active</string>
-    <string name="current_mode_warning_message">The %s mode is already active. The original state will be restored when the timer ends.</string>
+    <string name="current_mode_warning_title">Warning from current mode</string>
+    <string name="dnd_mode">Do not Disturb</string>
+    <string name="current_mode_warning_message">The device is in %1$s mode. When the timer finishes,
+    the current mode will be restored. Do you want to continue?</string>
+
 </resources>

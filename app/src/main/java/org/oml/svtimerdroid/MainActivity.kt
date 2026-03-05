@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -39,6 +40,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
@@ -47,7 +50,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class QuietMode { SILENT, VIBRATE }
+enum class QuietMode { SILENT, VIBRATE, DND }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,7 +87,7 @@ fun createNotificationChannel(context: Context) {
 
 fun updateStatusNotification(context: Context, remainingMinutes: Int) {
     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    
+
     if (remainingMinutes <= 0) {
         notificationManager.cancel(1001)
         return
@@ -94,9 +97,9 @@ fun updateStatusNotification(context: Context, remainingMinutes: Int) {
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
     }
     val pendingIntent = PendingIntent.getActivity(
-        context, 
-        0, 
-        intent, 
+        context,
+        0,
+        intent,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
@@ -134,14 +137,14 @@ fun ModeButton(text: String, isSelected: Boolean, onClick: () -> Unit) {
 fun QuietModeSelector(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("QuietModePrefs", Context.MODE_PRIVATE) }
-    
+
     var selectedMode by remember { mutableStateOf(QuietMode.SILENT) }
     var durationMinutes by remember { mutableStateOf("60") }
-    
+
     var endTimeMillis by remember { mutableLongStateOf(prefs.getLong("end_time_millis", 0L)) }
     var remainingSeconds by remember { mutableLongStateOf(0L) }
     var activeModeResId by remember { mutableIntStateOf(prefs.getInt("active_mode_res_id", 0)) }
-    
+
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showNotificationPermissionDialog by remember { mutableStateOf(false) }
     var showAlarmWarningDialog by remember { mutableStateOf(false) }
@@ -150,7 +153,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
     var alarmMinutesLeft by remember { mutableIntStateOf(0) }
     var alarmTimeString by remember { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
-    
+
     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -164,25 +167,28 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         if (!prefs.contains("original_alarm_volume")) {
             val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
             val currentRinger = audioManager.ringerMode
+            val currentInterruptionFilter = notificationManager.currentInterruptionFilter
             Log.d("svTimerDroid", "Guardando estado original: Vol $currentVol, Ringer $currentRinger")
             prefs.edit()
                 .putInt("original_alarm_volume", currentVol)
                 .putInt("original_ringer_mode", currentRinger)
-                .commit() 
+                .putInt("original_interruption_filter", currentInterruptionFilter)
+                .apply()
         }
     }
 
     fun startQuietModeFlow(minutes: Int, skipVolumeAdjustment: Boolean = false) {
         saveCurrentState()
-        val modeResId = if (selectedMode == QuietMode.SILENT) {
-            R.string.silent_total
-        } else {
-            R.string.vibrate_total
+        val modeResId = when (selectedMode) {
+            QuietMode.DND -> R.string.dnd_mode
+            QuietMode.SILENT -> R.string.silent_mode
+            QuietMode.VIBRATE -> R.string.vibrate_mode
         }
+
         activeModeResId = modeResId
         val end = System.currentTimeMillis() + (minutes * 60 * 1000)
         endTimeMillis = end
-        
+
         prefs.edit()
             .putLong("end_time_millis", end)
             .putInt("active_mode_res_id", modeResId)
@@ -217,6 +223,32 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         val current = durationMinutes.toIntOrNull() ?: 0
         val newValue = current + delta
         durationMinutes = if (newValue <= 0) "1" else newValue.toString()
+    }
+
+    fun checkAlarmAndProceed() {
+        saveCurrentState()
+
+        val minutes = durationMinutes.toIntOrNull() ?: 1
+        val nextAlarm = alarmManager.nextAlarmClock
+
+        if (nextAlarm != null) {
+            val timeToAlarmMillis = nextAlarm.triggerTime - System.currentTimeMillis()
+            val minutesToAlarm = (timeToAlarmMillis / (1000 * 60)).toInt()
+
+            if (minutesToAlarm in 0..minutes) {
+                alarmMinutesLeft = minutesToAlarm
+                alarmTimeString = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nextAlarm.triggerTime))
+                showAlarmWarningDialog = true
+                return
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            showNotificationPermissionDialog = true
+        } else {
+            startQuietModeFlow(minutes)
+        }
     }
 
     if (showPermissionDialog) {
@@ -265,70 +297,148 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
     }
 
     if (showAlarmWarningDialog) {
-        AlertDialog(
-            onDismissRequest = { showAlarmWarningDialog = false },
-            title = { Text(stringResource(R.string.alarm_warning_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.alarm_warning_message, alarmTimeString, alarmMinutesLeft))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (selectedMode == QuietMode.SILENT) 
-                            stringResource(R.string.alarm_silent_info) 
-                        else 
-                            stringResource(R.string.alarm_vibrate_info),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showAlarmWarningDialog = false
-                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        Intent(Settings.Panel.ACTION_VOLUME)
-                    } else {
-                        Intent(Settings.ACTION_SOUND_SETTINGS)
+        if (selectedMode == QuietMode.DND) {
+            AlertDialog(
+                onDismissRequest = { showAlarmWarningDialog = false },
+                title = { Text(stringResource(R.string.alarm_warning_title)) },
+                text = {
+                    Column {
+                        Text(
+                            stringResource(
+                                R.string.alarm_warning_message,
+                                alarmTimeString,
+                                alarmMinutesLeft
+                            )
+                        );
+                        Text(
+                            stringResource(
+                                R.string.alarm_warning_wont_sound,
+                                alarmTimeString,
+                                alarmMinutesLeft
+                            )
+                        )
                     }
-                    soundSettingsLauncher.launch(intent)
-                }) {
-                    Text(stringResource(R.string.continue_button))
-                }
-            },
-            dismissButton = {
-                Row {
+                },
+                confirmButton = {
                     TextButton(onClick = {
                         showAlarmWarningDialog = false
                         val minutes = durationMinutes.toIntOrNull() ?: 1
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
                             showNotificationPermissionDialog = true
                         } else {
                             startQuietModeFlow(minutes, skipVolumeAdjustment = true)
                         }
                     }) {
-                        Text(stringResource(R.string.activate_without_change))
+                        Text(stringResource(R.string.activate))
                     }
-                    TextButton(onClick = { showAlarmWarningDialog = false }) {
-                        Text(stringResource(R.string.cancel_button))
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { showAlarmWarningDialog = false }) {
+                            Text(stringResource(R.string.cancel_button))
+                        }
                     }
                 }
-            }
-        )
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { showAlarmWarningDialog = false },
+                title = { Text(stringResource(R.string.alarm_warning_title)) },
+                text = {
+                    Column {
+                        Text(
+                            stringResource(
+                                R.string.alarm_warning_message,
+                                alarmTimeString,
+                                alarmMinutesLeft
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.alarm_silent_vibrate_info),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showAlarmWarningDialog = false
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            Intent(Settings.Panel.ACTION_VOLUME)
+                        } else {
+                            Intent(Settings.ACTION_SOUND_SETTINGS)
+                        }
+                        soundSettingsLauncher.launch(intent)
+                    }) {
+                        Text(stringResource(R.string.adjust_volume_button))
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { showAlarmWarningDialog = false }) {
+                            Text(stringResource(R.string.cancel_button))
+                        }
+                        TextButton(onClick = {
+                            showAlarmWarningDialog = false
+                            val minutes = durationMinutes.toIntOrNull() ?: 1
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                showNotificationPermissionDialog = true
+                            } else {
+                                startQuietModeFlow(minutes, skipVolumeAdjustment = true)
+                            }
+                        }) {
+                            Text(stringResource(R.string.activate_without_change))
+                        }
+                    }
+                }
+            )
+        }
     }
 
     if (showCurrentModeWarningDialog) {
-        AlertDialog(
+        val currentRingerMode = audioManager.ringerMode
+        val currentInterruptionFilter = notificationManager.currentInterruptionFilter
+        val currentModeName = when {
+            currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL ->
+                stringResource(R.string.dnd_mode)
+            currentRingerMode == AudioManager.RINGER_MODE_SILENT ->
+                stringResource(R.string.silent_mode)
+            currentRingerMode == AudioManager.RINGER_MODE_VIBRATE ->
+                stringResource(R.string.vibrate_mode)
+            else -> ""
+        }
+
+        /*val activeDND = if (currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL)
+                            stringResource(R.string.dnd_mode)
+                        else ""*/
+
+        /*val finalStatusMessage = when {
+            activeDND.isNotEmpty() -> activeDND
+            currentModeName.isNotEmpty() -> currentModeName
+            else -> ""
+        }*/
+
+            AlertDialog(
             onDismissRequest = { showCurrentModeWarningDialog = false },
             title = { Text(stringResource(R.string.current_mode_warning_title)) },
-            text = { 
-                val modeStr = if (selectedMode == QuietMode.SILENT) stringResource(R.string.silent_total) else stringResource(R.string.vibrate_total)
-                Text(stringResource(R.string.current_mode_warning_message, modeStr)) 
+            text = {
+                Text(stringResource(R.string.current_mode_warning_message, currentModeName))
             },
             confirmButton = {
                 TextButton(onClick = {
                     showCurrentModeWarningDialog = false
                     val minutes = durationMinutes.toIntOrNull() ?: 1
-                    startQuietModeFlow(minutes)
+                    checkAlarmAndProceed()
                 }) {
                     Text(stringResource(R.string.continue_button))
                 }
@@ -342,36 +452,39 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
     }
 
     if (showAboutDialog) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text(stringResource(R.string.about_title)) },
-            text = {
-                Box(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
-                    AndroidView(factory = { context ->
-                        WebView(context).apply {
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    context.startActivity(intent)
-                                    return true
-                                }
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                AndroidView(factory = { context ->
+                    WebView(context).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                url: String?
+                            ): Boolean {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                context.startActivity(intent)
+                                return true
                             }
-                            loadDataWithBaseURL(null, htmlContent, "text/html", "UTF-8", null)
                         }
-                    })
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) {
-                    Text(stringResource(R.string.close_button))
-                }
+                        loadDataWithBaseURL(null, htmlContent, "text/html", "UTF-8", null)
+                    }
+                })
             }
-        )
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (remainingSeconds <= 0) {
-            Box(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+            Box(modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)) {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                 }
@@ -396,15 +509,15 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                 while (true) {
                     val currentTime = System.currentTimeMillis()
                     if (currentTime >= endTimeMillis) break
-                    
+
                     remainingSeconds = (endTimeMillis - currentTime) / 1000
                     val currentMinute = ((remainingSeconds + 59) / 60).toInt()
-                    
+
                     if (currentMinute != lastUpdatedMinute) {
                         updateStatusNotification(context, currentMinute)
                         lastUpdatedMinute = currentMinute
                     }
-                    
+
                     delay(1000)
                 }
                 endTimeMillis = 0L
@@ -445,7 +558,9 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                         notificationManager.cancel(1001)
                         prefs.edit().remove("end_time_millis").remove("active_mode_res_id").apply()
                     },
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text(stringResource(R.string.cancel_normalize), style = MaterialTheme.typography.titleMedium)
@@ -453,18 +568,27 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
             } else {
                 Text(stringResource(R.string.select_mode), style = MaterialTheme.typography.headlineSmall)
                 Spacer(modifier = Modifier.height(24.dp))
-                
+
                 ModeButton(
-                    text = stringResource(R.string.silent_total),
+                    text = stringResource(R.string.silent_mode),
                     isSelected = selectedMode == QuietMode.SILENT,
                     onClick = { selectedMode = QuietMode.SILENT }
                 )
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 ModeButton(
-                    text = stringResource(R.string.vibrate_total),
+                    text = stringResource(R.string.vibrate_mode),
                     isSelected = selectedMode == QuietMode.VIBRATE,
                     onClick = { selectedMode = QuietMode.VIBRATE }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                ModeButton(
+                    text = stringResource(R.string.dnd_mode),
+                    isSelected = selectedMode == QuietMode.DND,
+                    onClick = { selectedMode = QuietMode.DND }
                 )
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -534,27 +658,26 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                 Button(
                     onClick = {
                         if (durationMinutes.isEmpty()) {
-                            durationMinutes = "1"
+                            durationMinutes = "60"
                         }
                         if (!notificationManager.isNotificationPolicyAccessGranted) {
                             showPermissionDialog = true
                         } else {
                             val currentRinger = audioManager.ringerMode
-                            val targetRinger = if (selectedMode == QuietMode.SILENT) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_VIBRATE
-                            
-                            if (currentRinger == targetRinger) {
+
+                            if (currentRinger != AudioManager.RINGER_MODE_NORMAL) {
                                 showCurrentModeWarningDialog = true
                                 return@Button
                             }
 
                             saveCurrentState()
-                            
+
                             val minutes = durationMinutes.toIntOrNull() ?: 1
                             val nextAlarm = alarmManager.nextAlarmClock
                             if (nextAlarm != null) {
                                 val timeToAlarmMillis = nextAlarm.triggerTime - System.currentTimeMillis()
                                 val minutesToAlarm = (timeToAlarmMillis / (1000 * 60)).toInt()
-                                
+
                                 if (minutesToAlarm in 0..minutes) {
                                     alarmMinutesLeft = minutesToAlarm
                                     alarmTimeString = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nextAlarm.triggerTime))
@@ -562,7 +685,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                                     return@Button
                                 }
                             }
-                            
+
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                 showNotificationPermissionDialog = true
@@ -571,7 +694,9 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
                 ) {
                     Text(stringResource(R.string.activate), style = MaterialTheme.typography.titleLarge)
                 }
@@ -583,45 +708,45 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
 fun startQuietMode(context: Context, mode: QuietMode, minutes: Int, skipVolumeAdjustment: Boolean = false) {
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    
-    if (notificationManager.isNotificationPolicyAccessGranted) {
-        val filter = if (mode == QuietMode.SILENT) {
-            NotificationManager.INTERRUPTION_FILTER_ALARMS
-        } else {
-            NotificationManager.INTERRUPTION_FILTER_ALL
+
+    if (mode == QuietMode.DND) {
+        if (notificationManager.isNotificationPolicyAccessGranted) {
+            notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
         }
-        notificationManager.setInterruptionFilter(filter)
+    } else {
+        if (notificationManager.isNotificationPolicyAccessGranted) {
+            notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        }
+        audioManager.ringerMode = when {
+            (mode == QuietMode.SILENT) -> AudioManager.RINGER_MODE_SILENT
+            (mode == QuietMode.VIBRATE) -> AudioManager.RINGER_MODE_VIBRATE
+            else -> AudioManager.RINGER_MODE_SILENT
+        }
     }
 
-    audioManager.ringerMode = if (mode == QuietMode.SILENT) AudioManager.RINGER_MODE_SILENT else AudioManager.RINGER_MODE_VIBRATE
-    
     if (!skipVolumeAdjustment) {
         if (mode == QuietMode.SILENT) {
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                audioManager.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_MUTE, 0)
-            }
+            audioManager.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_MUTE, 0)
         } else {
             val minVol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) audioManager.getStreamMinVolume(AudioManager.STREAM_ALARM) else 0
             val targetVol = maxOf(minVol, 1)
             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, targetVol, 0)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                audioManager.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_UNMUTE, 0)
-            }
+            audioManager.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_UNMUTE, 0)
         }
     }
 
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, ModeReceiver::class.java)
     val pendingIntent = PendingIntent.getBroadcast(
-        context, 
-        0, 
-        intent, 
+        context,
+        0,
+        intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
     val triggerAtMillis = System.currentTimeMillis() + (minutes * 60 * 1000)
-    
+
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (alarmManager.canScheduleExactAlarms()) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
@@ -636,15 +761,14 @@ fun startQuietMode(context: Context, mode: QuietMode, minutes: Int, skipVolumeAd
 fun restoreFullState(context: Context) {
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val prefs = context.getSharedPreferences("QuietModePrefs", Context.MODE_PRIVATE)
-    
+
     val originalVolume = prefs.getInt("original_alarm_volume", -1)
     val originalRinger = prefs.getInt("original_ringer_mode", -1)
-    
-    Log.d("svTimerDroid", "Restaurando estado: Vol $originalVolume, Ringer $originalRinger")
+    val originalInterruptionFilter = prefs.getInt("original_interruption_filter", -1)
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        audioManager.adjustStreamVolume(AudioManager.STREAM_ALARM, AudioManager.ADJUST_UNMUTE, 0)
-    }
+    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    Log.d("svTimerDroid", "Restaurando estado: Vol $originalVolume, Ringer $originalRinger")
 
     if (originalRinger != -1) {
         audioManager.ringerMode = originalRinger
@@ -654,24 +778,25 @@ fun restoreFullState(context: Context) {
         audioManager.setStreamVolume(AudioManager.STREAM_ALARM, originalVolume, 0)
     }
 
-    prefs.edit().remove("original_alarm_volume").remove("original_ringer_mode").apply()
+    if (notificationManager.isNotificationPolicyAccessGranted) {
+        notificationManager.setInterruptionFilter(originalInterruptionFilter)
+    }
+
+    prefs.edit().remove("original_alarm_volume")
+                .remove("original_ringer_mode")
+                .remove("original_interruption_filter")
+                .apply()
 }
 
 fun cancelQuietMode(context: Context) {
-    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    
-    if (notificationManager.isNotificationPolicyAccessGranted) {
-        notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-    }
-
     restoreFullState(context)
-    
+
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, ModeReceiver::class.java)
     val pendingIntent = PendingIntent.getBroadcast(
-        context, 
-        0, 
-        intent, 
+        context,
+        0,
+        intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
     alarmManager.cancel(pendingIntent)
