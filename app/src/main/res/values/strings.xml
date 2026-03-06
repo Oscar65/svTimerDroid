@@ -58,5 +58,5 @@
     <string name="confirm_activation">Confirmar y Activar</string>
     <string name="current_mode_warning_title">Aviso de modo actual</string>
     <string name="dnd_mode">No Molestar</string>
-    <string name="current_mode_warning_message">El dispositivo ya se encuentra en modo %1$s. Al finalizar el temporizador, se restaurará el sonido normal. ¿Deseas continuar?</string>
+    <string name="current_mode_warning_message">El dispositivo se encuentra en modo %1$s. Al finalizar el temporizador, se activará el modo sonido. ¿Deseas continuar?</string>
 </resources>

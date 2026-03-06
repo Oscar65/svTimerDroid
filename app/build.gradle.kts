@@ -18,8 +18,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        
-        // Inyectamos la fecha de compilación
+
         val buildTime = SimpleDateFormat("dd/MM/yyyy HH:mm:ss").format(Date())
         buildConfigField("String", "BUILD_DATE", "\"$buildTime\"")
     }
@@ -31,6 +30,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -39,7 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
-        buildConfig = true // Habilitamos el archivo BuildConfig
+        buildConfig = true
     }
 }
 

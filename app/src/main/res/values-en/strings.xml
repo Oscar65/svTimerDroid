@@ -54,8 +54,6 @@
     <string name="notification_permission_title">Notification Permission</string>
     <string name="notification_permission_message">To show the remaining time in the status bar, the app needs permission to send notifications.</string>
     <string name="current_mode_warning_title">Warning from current mode</string>
-    <string name="dnd_mode">Do not Disturb</string>
-    <string name="current_mode_warning_message">The device is in %1$s mode. When the timer finishes,
-    the current mode will be restored. Do you want to continue?</string>
-
+    <string name="dnd_mode">Do Not Disturb</string>
+    <string name="current_mode_warning_message">The device is in %1$s mode. When the timer finishes, the mobile will change to sound mode. Do you want to continue?</string>
 </resources>
