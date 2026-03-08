@@ -13,4 +13,4 @@ On Do Not Disturb mode, alarms will not sound.
 
 Main screen
 
-![Main screen app](Captura de pantalla de 2026-03-08 19-47-30.png "Main screen app")
+![Main screen app](Captura_de_pantalla_de_2026-03-08_19-47-30.png "Main screen app")
