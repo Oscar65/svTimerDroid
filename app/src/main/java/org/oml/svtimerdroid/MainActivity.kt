@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -36,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +52,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.core.content.edit
+import androidx.core.net.toUri
 
 enum class QuietMode { SILENT, VIBRATE, DND }
 
@@ -189,7 +190,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         }
     }
 
-    fun startQuietModeFlow(minutes: Int, skipVolumeAdjustment: Boolean = false) {
+    fun startQuietModeFlow(minutes: Int) {
         if (selectedMode == QuietMode.DND)
             MainActivity.original_DND_policy = notificationManager.notificationPolicy
 
@@ -210,7 +211,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         }
 
         updateStatusNotification(context, minutes)
-        startQuietMode(context, selectedMode, minutes, skipVolumeAdjustment)
+        startQuietMode(context, selectedMode, minutes)
     }
 
     val soundSettingsLauncher = rememberLauncherForActivityResult(
@@ -223,7 +224,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
             != PackageManager.PERMISSION_GRANTED) {
             showNotificationPermissionDialog = true
         } else {
-            startQuietModeFlow(minutes, skipVolumeAdjustment = true)
+            startQuietModeFlow(minutes)
         }
     }
 
@@ -325,18 +326,15 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                 text = {
                     Column {
                         Text(
-                            stringResource(
-                                R.string.alarm_warning_message,
+                            pluralStringResource(
+                                R.plurals.alarm_warning_message,
+                                alarmMinutesLeft,
                                 alarmTimeString,
                                 alarmMinutesLeft
                             )
-                        );
+                        )
                         Text(
-                            stringResource(
-                                R.string.alarm_warning_wont_sound,
-                                alarmTimeString,
-                                alarmMinutesLeft
-                            )
+                            stringResource(R.string.alarm_warning_wont_sound)
                         )
                     }
                 },
@@ -352,7 +350,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                         ) {
                             showNotificationPermissionDialog = true
                         } else {
-                            startQuietModeFlow(minutes, skipVolumeAdjustment = true)
+                            startQuietModeFlow(minutes)
                         }
                     }) {
                         Text(stringResource(R.string.activate))
@@ -373,8 +371,9 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                 text = {
                     Column {
                         Text(
-                            stringResource(
-                                R.string.alarm_warning_message,
+                            pluralStringResource(
+                                R.plurals.alarm_warning_message,
+                                alarmMinutesLeft,
                                 alarmTimeString,
                                 alarmMinutesLeft
                             )
@@ -416,7 +415,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                             ) {
                                 showNotificationPermissionDialog = true
                             } else {
-                                startQuietModeFlow(minutes, skipVolumeAdjustment = true)
+                                startQuietModeFlow(minutes)
                             }
                         }) {
                             Text(stringResource(R.string.activate_without_change))
@@ -453,7 +452,6 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
             confirmButton = {
                 TextButton(onClick = {
                     showCurrentModeWarningDialog = false
-                    val minutes = durationMinutes.toIntOrNull() ?: 1
                     checkAlarmAndProceed()
                 }) {
                     Text(stringResource(R.string.continue_button))
@@ -485,8 +483,11 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                                 view: WebView?,
                                 url: String?
                             ): Boolean {
-                                val intent = Intent(Intent.ACTION_VIEW,
-                                    Uri.parse(url))
+                                val intent = url?.let {
+                                    Intent(Intent.ACTION_VIEW,
+                                        it.toUri()
+                                    )
+                                }
                                 context.startActivity(intent)
                                 return true
                             }
@@ -737,8 +738,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
     }
 }
 
-fun startQuietMode(context: Context, mode: QuietMode, minutes: Int,
-                   skipVolumeAdjustment: Boolean = false) {
+fun startQuietMode(context: Context, mode: QuietMode, minutes: Int) {
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as
             NotificationManager
@@ -800,11 +800,10 @@ fun restoreAlarmVolumeAndDNDPolicy(context: Context) {
             originalAlarmVolume, 0)
     }
 
-    if (selectedMode == QuietMode.DND.ordinal) {
-        if (notificationManager.isNotificationPolicyAccessGranted) {
+    if (selectedMode == QuietMode.DND.ordinal &&
+        notificationManager.isNotificationPolicyAccessGranted) {
             notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
             notificationManager.notificationPolicy = MainActivity.original_DND_policy
-        }
     }
 
     prefs.edit {

@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.ApplicationExtension
 import java.util.Date
 import java.text.SimpleDateFormat
 
@@ -6,7 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-android {
+extensions.configure<ApplicationExtension>("android") {
     namespace = "org.oml.svtimerdroid"
     compileSdk = 36
 
@@ -21,6 +22,7 @@ android {
 
         val buildTime = SimpleDateFormat("dd/MM/yyyy HH:mm:ss").format(Date())
         buildConfigField("String", "BUILD_DATE", "\"$buildTime\"")
+        println("---- BUILD_DATE generada: $buildTime ----")
     }
 
     buildTypes {

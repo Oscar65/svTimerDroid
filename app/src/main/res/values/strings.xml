@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">svTimerDroid</string>
+    <string name="app_name" translatable="false">svTimerDroid</string>
     <string name="select_mode">Selecciona el modo:</string>
     <string name="silent_mode">Silencio</string>
     <string name="vibrate_mode">Vibración</string>
@@ -7,19 +7,21 @@
     <string name="activate">Activar</string>
     <string name="cancel_normalize">Cancelar y Normalizar</string>
     <string name="permission_dialog_title">Permiso necesario</string>
-    <string name="permission_dialog_message">Para silenciar el teléfono, activa el interruptor de \"svTimerDroid\" en la lista que aparecerá a continuación.</string>
+    <string name="permission_dialog_message">Para activar el modo, activa el interruptor de \"svTimerDroid\" en la lista que aparecerá a continuación.</string>
     <string name="permission_button_grant">Conceder</string>
     <string name="permission_button_deny">No conceder</string>
     <string name="alarm_warning_title">Aviso de Alarma</string>
-    <string name="alarm_warning_message">Tienes una alarma programada para las %1$s (dentro de %2$d minutos).</string>
+    <plurals name="alarm_warning_message">
+        <item quantity="one">Tienes una alarma programada para las %1$s (dentro de %2$d minuto).</item>
+        <item quantity="other">Tienes una alarma programada para las %1$s (dentro de %2$d minutos).</item>
+    </plurals>
     <string name="alarm_warning_wont_sound">En este modo las alarmas no sonarán.</string>
     <string name="alarm_silent_vibrate_info">Puedes ajustar el volumen de la alarma a continuación. Cuando finalize se restaurará el volumen de la alarma.</string>
     <string name="continue_button">Aceptar</string>
     <string name="adjust_volume_button">Ajustar volumen y activar</string>
     <string name="activate_without_change">Activar sin cambios</string>
     <string name="cancel_button">Cancelar</string>
-    <string name="about_menu">Acerca de...</string>
-    <string name="about_title">Acerca de svTimerDroid</string>
+    <string name="about_menu">Acerca de…</string>
     <string name="version_label"><![CDATA[
         <!DOCTYPE html>
         <html>
@@ -27,7 +29,7 @@
             <meta name=\"viewport\" content=\"width=device-width, height=device-height, user-scalable=no\" />
         </head>
         <body>
-        App desarrollada por &Oacute;scar Meg&iacute;a L&oacute;pez<br />
+        App svTimerDroid desarrollada por &Oacute;scar Meg&iacute;a L&oacute;pez<br />
         <br />
         Versión %1$s<br />
         <br />
@@ -49,13 +51,8 @@
         </body>
         </html>
     ]]></string>
-    <string name="close_button">Cerrar</string>
     <string name="notification_permission_title">Permiso de Notificaciones</string>
     <string name="notification_permission_message">Para mostrar el tiempo restante en la barra de estado, la aplicación necesita permiso para enviar notificaciones.</string>
-    <string name="volume_dialog_title">Ajuste de Volumen de Alarma</string>
-    <string name="test_volume">Probar volumen</string>
-    <string name="stop_test">Detener prueba</string>
-    <string name="confirm_activation">Confirmar y Activar</string>
     <string name="current_mode_warning_title">Aviso de modo actual</string>
     <string name="dnd_mode">No Molestar</string>
     <string name="current_mode_warning_message">El dispositivo se encuentra en modo %1$s. Al finalizar el temporizador, se activará el modo sonido. ¿Deseas continuar?</string>

@@ -1,13 +1,15 @@
 # svTimerDroid
 
 
-Android app to set timer for Silent and Vibrate modes.
+Android app to set timer for Mute, Vibrate and Do Not Disturb modes.
 
-You can select mode (Silent or Vibrate) to activate and contdown time in minutes.
+You can select one of this three modes to activate timer.
 
-On silent mode, alarms will be on silent too.
+On Mute mode, you can set alarm volume during minutes selected. When timer ends will restore alarm volume.
 
-On Vibrate mode, alarms will be on lowest volume and vibration.
+On Vibrate mode, you can set alarm volume during minutes selected. When timer ends will restore alarm volume.
+
+On Do Not Disturb mode, alarms will not sound.
 
 Main screen
 
