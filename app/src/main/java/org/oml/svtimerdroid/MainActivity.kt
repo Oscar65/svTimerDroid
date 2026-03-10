@@ -22,8 +22,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -157,9 +159,12 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         mutableLongStateOf(prefs.getLong("end_time_millis",0L))
     }
     var remainingSeconds by remember { mutableLongStateOf(0L) }
+
     var activeModeResId by remember {
         mutableIntStateOf(prefs.getInt("active_mode_res_id", 0))
     }
+
+    val scrollState = rememberScrollState()
 
     var showPermissionDialog by remember { mutableStateOf(false) }
     var showNotificationPermissionDialog by remember { mutableStateOf(false) }
@@ -207,7 +212,7 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         endTimeMillis = end
 
         prefs.edit { putLong("end_time_millis", end)
-            .putInt("active_mode_res_id", modeResId)
+            putInt("active_mode_res_id", modeResId)
         }
 
         updateStatusNotification(context, minutes)
@@ -557,7 +562,8 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(24.dp)
+                .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
