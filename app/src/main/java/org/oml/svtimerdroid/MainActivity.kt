@@ -55,11 +55,13 @@ import java.util.Date
 import java.util.Locale
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 
 enum class QuietMode { SILENT, VIBRATE, DND }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         createNotificationChannel(this)
         enableEdgeToEdge()
@@ -211,8 +213,9 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
         val end = System.currentTimeMillis() + (minutes * 60 * 1000)
         endTimeMillis = end
 
-        prefs.edit { putLong("end_time_millis", end)
-            putInt("active_mode_res_id", modeResId)
+        prefs.edit {
+            putLong("end_time_millis", end)
+                .putInt("active_mode_res_id", modeResId)
         }
 
         updateStatusNotification(context, minutes)
@@ -506,28 +509,6 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (remainingSeconds <= 0) {
-            Box(modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(8.dp)) {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Menu")
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.about_menu)) },
-                        onClick = {
-                            menuExpanded = false
-                            showAboutDialog = true
-                        }
-                    )
-                }
-            }
-        }
-
         LaunchedEffect(endTimeMillis) {
             if (endTimeMillis > 0) {
                 var lastUpdatedMinute = -1
@@ -738,6 +719,28 @@ fun QuietModeSelector(modifier: Modifier = Modifier) {
                         .height(56.dp)
                 ) {
                     Text(stringResource(R.string.activate), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+
+        if (remainingSeconds <= 0) {
+            Box(modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)) {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.about_menu)) },
+                        onClick = {
+                            menuExpanded = false
+                            showAboutDialog = true
+                        }
+                    )
                 }
             }
         }
